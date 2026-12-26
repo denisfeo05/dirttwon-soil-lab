@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Грунт · Испытательный полигон</title>
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="hud">
+    <header>
+      <div class="brand panel"><div class="eyebrow"><i></i>ГРУНТ &nbsp; / &nbsp; ПОЛИГОН 01</div><strong id="mode-title">Испытание отвала</strong>
+        <span id="mode-details">50 × 50 м · Сетка 5 см · Бульдозер ДЗ 210</span></div>
+      <div class="right">
+        <button id="info" class="panel" title="Статистика рендеринга"><b id="api">…</b><span id="fps"></span></button>
+        <button id="cab" title="Из кабины (V)" aria-label="Вид из кабины" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 19 5 5h14l2 14H3ZM4 15h16M8 19v-4m8 4v-4M2 5h20M12 5v10"/></svg></button>
+        <button id="camera" title="Камера (C)" aria-label="Сменить камеру"><svg viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+        <button id="audio" aria-label="Звук двигателя" title="Звук двигателя (M)"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path id="waves" d="m17 10 5 5m0-5-5 5"/></svg></button>
+        <button id="pause" aria-label="Пауза" title="Пауза (Esc)">Ⅱ</button>
+      </div>
+    </header>
+    <div id="stats" hidden class="panel"></div>
+    <div id="world-controls">
+      <button id="open-road" class="panel">Свободная игра</button>
+      <output id="world-position" hidden></output>
+      <output id="horizon" hidden></output>
+      <select id="vehicle" aria-label="Техника"></select>
+      <button id="rain" class="panel" title="Пролить участок вокруг машины" hidden>Ливень</button>
+      <details id="road-surface" class="panel" hidden>
+        <summary>Покрытие</summary>
+        <select id="surface-action" aria-label="Дорожная операция">
+          <option value="compact">Уплотнить</option>
+          <option value="gravel">Щебень · 15 см</option>
+          <option value="asphalt">Асфальт · 8 см</option>
+          <option value="mill">Снять асфальт</option>
+        </select>
+        <button id="surface-apply">На участке</button>
+        <output id="surface-result" aria-live="polite"></output>
+      </details>
+    </div>
+    <div class="bottom">
+      <section id="materials" class="panel">
+        <div class="eyebrow">МАТЕРИАЛ</div>
+        <button data-kind="earth" class="active"><i></i>Суглинок</button>
+        <button data-kind="sand"><i></i>Песок</button>
+        <button data-kind="clay"><i></i>Глина</button>
+        <label for="wetness" class="eyebrow moisture">ВЛАЖНОСТЬ ПЛОЩАДКИ</label>
+        <select id="wetness">
+          <option value="mixed">Смешанная</option>
+          <option value="dry">Сухой грунт</option>
+          <option value="damp">Влажный грунт</option>
+          <option value="wet">Насыщенный грунт</option>
+        </select>
+        <button id="compare-grids">Сравнить сетки</button>
+      </section>
+      <section id="road-progress" class="panel" hidden>
+        <div class="eyebrow">ПРОЕЗД A–Б</div>
+        <select id="road-stage" aria-label="Этап приёмки">
+          <option value="earth">Земляное полотно</option>
+          <option value="base">Уплотнение основания</option>
+          <option value="gravel">Щебёночный слой</option>
+          <option value="asphalt">Асфальт</option>
+        </select>
+        <strong id="road-result" role="status">0%</strong>
+        <div id="road-work"></div>
+        <button id="road-guides" aria-pressed="true">Подсветка</button>
+      </section>
+      <section id="drive">
+        <div id="note" role="status"></div>
+        <div class="buttons"><button id="blade"><kbd>Пробел</kbd><span>Опустить отвал</span></button>
+          <button id="ripper"><kbd>G</kbd><span>Опустить рыхлитель</span></button>
+          <button id="demo"><svg viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></svg><span>Пробный проход</span></button>
+          <button id="reset" title="Восстановить грунт (T)" aria-label="Сброс"><svg viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1.1 7M4 4v6h6"/></svg></button></div>
+        <button class="panel" id="guide"><kbd>WASD</kbd> Ход <kbd>Q E</kbd> Высота <kbd>G</kbd> Рыхлитель <kbd>Z X</kbd> Поворот <kbd>R F</kbd> Уклон <kbd>J K</kbd> Lean <kbd>U I</kbd> Сдвиг <kbd>O P</kbd> Грейдер <b>?</b></button>
+      </section>
+      <section id="gauge" class="panel">
+        <div class="eyebrow">СРЕЗАНО &nbsp; / &nbsp; М³</div><strong id="volume">0,00</strong>
+        <div class="row">Пробуксовка <b id="slip">0%</b></div><div class="bar"><i></i></div>
+        <div class="row">Нагрузка отвала <b id="load">0%</b></div>
+        <div class="row">Вал перед отвалом <b id="heap">0,0</b> м³</div>
+        <div class="row">Глубина выемки <b id="trench">0</b> см</div>
+        <div class="row">Уклон хода <b id="grade">0</b>%</div>
+        <div class="row">Кромка <b id="height"></b></div><div class="row">Угол · уклон <b id="angle"></b></div>
+      </section>
+    </div>
+    <section id="trial-result" class="panel" aria-label="Сравнение сеток" hidden>
+      <div class="trial-title"><strong>Сравнение сеток</strong><button id="close-trial" aria-label="Закрыть сравнение">×</button></div>
+      <div id="trial-status" role="status"></div>
+      <div id="trial-data" hidden>
+        <canvas id="trial-profile" width="640" height="236" role="img" aria-label="Продольные профили грунта после прохода"></canvas>
+        <table>
+          <thead><tr><th scope="col">Шаг сетки</th><th scope="col">Срез, м³</th><th scope="col">Ход, м/с</th><th scope="col">Баланс, м³</th></tr></thead>
+          <tbody id="trial-values"></tbody>
+        </table>
+      </div>
+    </section>
+    <div id="touch"><div><button data-key="KeyA">◀</button><button data-key="KeyD">▶</button><button data-key="KeyS">▼</button><button data-key="KeyW">▲</button></div>
+      <div><button data-key="KeyQ">↓</button><button data-key="KeyE">↑</button><button data-key="KeyZ">↶</button><button data-key="KeyX">↷</button><button data-key="KeyR">+°</button><button data-key="KeyF">−°</button>
+        <button data-key="KeyJ">Lean◀</button><button data-key="KeyK">Lean▶</button><button data-key="KeyU">Сдв◀</button><button data-key="KeyI">Сдв▶</button>
+        <button data-key="KeyO">Рых↓</button><button data-key="KeyP">Рых↑</button></div></div>
+    <button id="help">?</button>
+  </div>
+  <dialog id="road-planner" class="panel" aria-labelledby="road-planner-title">
+    <h2 id="road-planner-title">Карта и дороги</h2>
+    <div class="road-tools">
+      <label>Трасса <select id="road-list"></select></label>
+      <label>Точка на карте <select id="road-point"><option value="start">Начало А</option><option value="finish">Конец Б</option><option value="bend">Поворот</option></select></label>
+    </div>
+    <canvas id="road-map" width="640" height="640" tabindex="0"
+      aria-label="Карта 200 на 200 метров. Укажите точку нажатием или переместите курсор стрелками и нажмите Enter."></canvas>
+    <div id="road-plan-summary" aria-live="polite"></div>
+    <div class="road-legend"><span>Срезать</span><span>Подсыпать</span><span>Уклон</span><span>Готово</span></div>
+    <div class="road-plan-actions">
+      <button id="road-cancel">Закрыть</button>
+      <button id="road-straight">Прямая</button>
+      <button id="road-apply">Применить трассу</button>
+    </div>
+  </dialog>
+  <div id="modal" hidden><section class="panel"><div class="eyebrow">ПОЛИГОН 01</div><h2>Пауза</h2>
+    <p>Опустите отвал и двигайтесь в насыпь. Если машина буксует, приподнимите кромку или поверните отвал, чтобы сдвинуть грунт в сторону.</p>
+    <p><b>WASD</b> — ход и разворот<br><b>Пробел</b> — рабочая / транспортная высота<br><b>G</b> — рыхлитель бульдозера<br><b>Q / E</b> — ниже / выше<br><b>Z / X</b> — поворот отвала<br><b>R / F</b> — поперечный уклон<br><b>J / K</b> — наклон передних колёс (грейдер)<br><b>U / I</b> — боковой сдвиг отвала (грейдер)<br><b>O / P</b> — рыхлитель грейдера<br><b>V</b> — вид из кабины · <b>C</b> — камера · <b>M</b> — двигатель · <b>T</b> — сброс</p>
+    <p>Тяните для обзора. Колесо меняет масштаб. Смена материала или сброс заново собирают площадку: влажность грунта каждый раз случайная, на одной площадке бывают сухие и мокрые пятна. Сухой песок сыплется, влажный держит круче, мокрый плывёт. «Пробный проход» повторяет один манёвр с начала. Счётчик учитывает и повторный срез того же грунта.</p>
+    <button id="back">Продолжить</button><button id="quality"></button><button id="backend"></button>
+    <button id="road-exit" hidden>Вернуться к испытанию отвала</button>
+  </section></div>
+  <div id="loading">Подготовка полигона…</div>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
